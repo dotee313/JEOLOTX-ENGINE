@@ -18,7 +18,7 @@ JAR="$SDK/platforms/android-34/android.jar"
 API=21
 OUT="$ROOT/build/apk"
 DIST="$ROOT/dist"
-APK="$DIST/Age-of-Trade-Winds-arm64-v8a.apk"
+APK="$DIST/Age-of-Trade-Winds-v0.3.2.apk"
 
 mkdir -p "$OUT/jni/arm64-v8a" "$OUT/classes" "$OUT/dex" "$OUT/gen" "$DIST"
 rm -f "$OUT/AndroidManifest.xml" "$OUT/resources.arsc" "$OUT/resources.ap_"
