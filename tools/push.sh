@@ -38,9 +38,13 @@ elif [ "$code" != "200" ]; then
     exit 1
 fi
 
-git -C "$(dirname "$0")/.." remote remove origin 2>/dev/null || true
-git -C "$(dirname "$0")/.." remote add origin "https://github.com/$OWNER/$REPO.git"
-git -C "$(dirname "$0")/.." -c "http.extraHeader=AUTHORIZATION: bearer $GITHUB_TOKEN" \
-    push -u origin "HEAD:$BRANCH"
+cd "$(dirname "$0")/.."
+
+# الدفع ببيانات دخول مؤقتة في الرابط، ثم إعادة الرابط إلى صيغة عادية
+# حتى لا يبقى التوكن محفوظاً في .git/config.
+git remote remove origin 2>/dev/null || true
+git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/$OWNER/$REPO.git"
+git push -u origin "HEAD:$BRANCH"
+git remote set-url origin "https://github.com/$OWNER/$REPO.git"
 
 echo "تم الدفع: https://github.com/$OWNER/$REPO"
