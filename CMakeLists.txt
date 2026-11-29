@@ -17,6 +17,9 @@ target_include_directories(jeolotx INTERFACE
 add_executable(worldgen apps/worldgen.cpp)
 target_link_libraries(worldgen PRIVATE jeolotx)
 
+add_executable(game apps/game.cpp)
+target_link_libraries(game PRIVATE jeolotx)
+
 add_executable(smoke tests/smoke.cpp)
 target_link_libraries(smoke PRIVATE jeolotx)
 

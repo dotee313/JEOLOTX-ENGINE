@@ -31,7 +31,13 @@ inline void initCultures(World& w) {
         int r = (c * 3 + clampi((int)(s.center.y / (float)std::max(1, w.H) * 3.f), 0, 2)) % 6;
         s.homeCulture = c;
         s.homeReligion = r;
+        // أسماء الولايات والأقاليم كانت فارغة في المولّد الأصلي
+        s.name = placeName(c, w.rng);
         w.cultureCenters[c] = s.id;
+    }
+    for (Province& p : w.provinces) {
+        if (!p.name.empty()) continue;
+        p.name = placeName(p.culture, w.rng);
     }
 }
 
