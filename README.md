@@ -1,8 +1,6 @@
 # JEOLOTX ENGINE
 
 <div align="center">
-  <img src="assets/logo.png" alt="JEOLOTX logo" width="220">
-  <img src="assets/logo-alt.png" alt="JEOLOTX alternate artwork" width="220">
   <h2>Age of Trade Winds</h2>
   <p><b>عصر الرياح التجارية</b> — لعبة استراتيجية تفاعلية مبنية على المحرك</p>
 </div>
@@ -11,7 +9,7 @@
 
 > بُني هذا المستودع على **الجزء الذي رفعته** ("Age of Great Trade") دون حذف أي شيء منه: الملفات الأصلية محفوظة كما هي في [`original/`](original/README.md)، وقد أُضيفت حولها الطبقات الناقصة والإضافات الجديدة.
 
-> GitHub لا يوفر «شعار مستودع» مستقل، لذلك وُضعت الصور التي أرفقتها في [`assets/`](assets/) وظهرت في أعلى هذه الصفحة كلogo للمشروع وللعبة.
+> الشعاران متاحان كمرفقات في [الإصدار v0.1.0](https://github.com/dotee313/JEOLOTX-ENGINE/releases/tag/v0.1.0)، وليس داخل ملفات المستودع.
 
 ---
 
@@ -104,7 +102,6 @@ make play
 | `src/jeolotx.hpp` | ترويسة شاملة تجمع كل الأنظمة |
 | `apps/worldgen.cpp` | أداة CLI لتوليد/محاكاة/تصدير العالم |
 | `apps/game.cpp` | اللعبة التفاعلية (أوامر + حفظ/تحميل + خرائط) |
-| `assets/` | شعار اللعبة/المشروع (الصور التي أرفقتها) |
 | `tests/smoke.cpp` | اختبار تكامل من طرف إلى طرف |
 
 ---
