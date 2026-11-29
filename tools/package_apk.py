@@ -15,14 +15,8 @@ def write_aligned(apk, files):
             raw = open(path, "rb").read()
             zi.compress_type = zipfile.ZIP_STORED if name.endswith(".so") else zipfile.ZIP_DEFLATED
             zi.external_attr = (0o644 & 0xFFFF) << 16
-            if name.endswith(".so"):
-                # local header = 30 bytes + filename + extra
-                pos = z.fp.tell() + 30 + len(name.encode("utf-8"))
-                pad = (-pos) % 4096
-                if pad < 4:
-                    pad += 4096
-                # معامل إضافي صالح بصيغة zipalign (الطول الكامل = pad)
-                zi.extra = struct.pack("<HH", 0xD935, pad - 4) + b"\0" * (pad - 4)
+            # تُخزَّن مكتبات .so بدون ضغط؛ لا نضيف معاملات ZIP خاصة
+            # ليُقبل APK من أكبر عدد ممكن من مُثبِّتات أندرويد.
             z.writestr(zi, raw)
 
 

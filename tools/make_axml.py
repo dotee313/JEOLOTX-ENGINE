@@ -119,7 +119,7 @@ def build():
         (A("versionName"), "versionName", TYPE_STRING, "1.0"),
     ]))
     chunks.append(start_element(p, None, "uses-sdk", [
-        (A("minSdkVersion"), "minSdkVersion", TYPE_INT_DEC, 24),
+        (A("minSdkVersion"), "minSdkVersion", TYPE_INT_DEC, 21),
         (A("targetSdkVersion"), "targetSdkVersion", TYPE_INT_DEC, 34),
     ]))
     chunks.append(end_element(p, None, "uses-sdk"))
