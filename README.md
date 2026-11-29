@@ -26,6 +26,20 @@ make play       # يبدأ اللعبة التفاعلية
 ./build/game --help
 ```
 
+### على أندرويد (Termux)
+
+لا توجد ملفات APK أو ثنائيات جاهزة؛ المحرك يُبنى من المصدر داخل Termux:
+
+```sh
+pkg update -y && pkg install -y git clang make
+git clone https://github.com/dotee313/JEOLOTX-ENGINE.git
+cd JEOLOTX-ENGINE
+sh tools/build-termux.sh
+./build/game --seed 42
+```
+
+اكتب `help` داخل اللعبة لقائمة الأوامر. أي جهاز أندرويد مع Termux وC++17 يعمل.
+
 مثال مخصص:
 
 ```bash
