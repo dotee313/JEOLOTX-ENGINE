@@ -26,9 +26,11 @@ make play       # يبدأ اللعبة التفاعلية
 ./build/game --help
 ```
 
-### على أندرويد (Termux)
+### على أندرويد (APK جاهز، بدون طرفية)
 
-لا توجد ملفات APK أو ثنائيات جاهزة؛ المحرك يُبنى من المصدر داخل Termux:
+حمّل [`Age-of-Trade-Winds-arm64-v8a.apk`](https://github.com/dotee313/JEOLOTX-ENGINE/releases/download/v0.3.0/Age-of-Trade-Winds-arm64-v8a.apk) من [الإصدار v0.3.0](https://github.com/dotee313/JEOLOTX-ENGINE/releases/tag/v0.3.0)، ثم افتحه على هاتفك وثبّته. التطبيق واجهة خاصة به (أزرار + حقل أوامر) ولا يحتاج Termux ولا أي طرفية خارجية. يعمل على **أندرويد 7.0+ / ARM64**.
+
+إن أردت البناء من المصدر على هاتفك (اختياري):
 
 ```sh
 pkg update -y && pkg install -y git clang make
@@ -37,8 +39,6 @@ cd JEOLOTX-ENGINE
 sh tools/build-termux.sh
 ./build/game --seed 42
 ```
-
-اكتب `help` داخل اللعبة لقائمة الأوامر. أي جهاز أندرويد مع Termux وC++17 يعمل.
 
 مثال مخصص:
 
@@ -118,6 +118,9 @@ make play
 | `src/jeolotx.hpp` | ترويسة شاملة تجمع كل الأنظمة |
 | `apps/worldgen.cpp` | أداة CLI لتوليد/محاكاة/تصدير العالم |
 | `apps/game.cpp` | اللعبة التفاعلية (أوامر + حفظ/تحميل + خرائط) |
+| `src/jeolotx_session.hpp` | منطق اللعبة المشترك بين الطرفية وأندرويد |
+| `apps/jni_bridge.cpp` + `android/` | واجهة أندرويد (JNI + واجهة مستخدم داخل APK) |
+| `tools/build-apk.sh` | بناء APK من المصدر |
 | `assets/` | شعار اللعبة/المشروع (الصور التي أرفقتها) |
 | `tests/smoke.cpp` | اختبار تكامل من طرف إلى طرف |
 
@@ -214,6 +217,7 @@ int main() {
 - [`docs/API.md`](docs/API.md) — أهم الدوال مع أمثلة
 - [`docs/GAMEPLAY.md`](docs/GAMEPLAY.md) — ما الذي يحاكيه المحرك فعلياً
 - [`docs/GAME.md`](docs/GAME.md) — دليل لعب «Age of Trade Winds»
+- [`docs/ANDROID.md`](docs/ANDROID.md) — تثبيت APK وبناؤه من المصدر
 - [`original/README.md`](original/README.md) — خريطة الملفات الأصلية
 
 ---
