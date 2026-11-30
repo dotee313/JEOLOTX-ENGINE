@@ -48,6 +48,7 @@ jobs:
         run: |
           cmake --build terraforge/build --config Release --target tf_m0_preview
           cmake --build terraforge/build --config Release --target tf_m1_preview
+          cmake --build terraforge/build --config Release --target tf_m2_preview
 
       - name: Documentation guard
         if: runner.os == 'Linux'
@@ -61,8 +62,9 @@ jobs:
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
-          name: terraforge-m0-preview
+          name: terraforge-previews
           path: |
             terraforge/build/terraforge_m0.png
             terraforge/build/terraforge_m1.png
+            terraforge/build/terraforge_m2_*.png
           if-no-files-found: error

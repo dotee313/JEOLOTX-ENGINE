@@ -1,18 +1,27 @@
 #ifndef TERRAFORGE_RENDER_TILERENDERER_HPP
 #define TERRAFORGE_RENDER_TILERENDERER_HPP
 
-// Deterministic CPU tile renderer for TerraForge Milestone 1.
+// Deterministic CPU tile renderer for TerraForge Milestone 2.
 // One framebuffer pixel represents one world tile; callers may upscale.
+// The optional isometric path projects tiles into a larger framebuffer.
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <string>
+#include <vector>
 
 #include "terraforge/core/Tile.hpp"
 #include "terraforge/core/World.hpp"
+#include "terraforge/render/BitmapFont.hpp"
 #include "terraforge/render/Framebuffer.hpp"
+#include "terraforge/render/IsoProjector.hpp"
+#include "terraforge/render/Lighting.hpp"
+#include "terraforge/render/Particles.hpp"
+#include "terraforge/render/PostFX.hpp"
+#include "terraforge/render/WaterAnimation.hpp"
 
 namespace tf {
 
@@ -21,9 +30,28 @@ struct ViewOptions {
   bool rivers = true;
   bool shading = true;
   bool plates = false;
+
+  // M2 visual options. Defaults keep every M0/M1 call site unchanged.
+  f32 time = 0.25f;  // sun/animation phase 0..1
+  bool postFx = true;
+  bool particles = false;
+  bool mode25d = false;
 };
 
 namespace tile_render_detail {
+
+inline constexpr f32 kTwoPi = 6.28318530718f;
+
+// Deterministic sun for a normalised day phase: horizon at 0.25/0.75,
+// overhead at 0.5, below the horizon afterwards.
+inline SunState sunFromTime(f32 time) noexcept {
+  const f32 phase = time - std::floor(time);
+  SunState sun;
+  sun.phase = phase;
+  sun.altitude = std::sin((phase - 0.25f) * kTwoPi);
+  sun.azimuth = 0.7f + (phase - 0.25f) * kTwoPi;
+  return sun;
+}
 
 // The M1 terrain fields may arrive alongside TerrainGenerator. The renderer
 // still compiles against the M0 Tile layout and treats them as absent.
@@ -223,12 +251,8 @@ class TileRenderer {
     const u32 kPlateTint = tr::packRgb(240.f, 104.f, 74.f);
     const u32 kGridColor = tr::packRgb(38.f, 42.f, 46.f);
 
-    // Normalised low-angle sunlight from the north-west (screen coordinates).
-    constexpr f32 kSunX = -0.72f;
-    constexpr f32 kSunY = -0.55f;
-    constexpr f32 kSunZ = 0.42f;
-    const f32 kSunInvLen =
-        1.f / std::sqrt(kSunX * kSunX + kSunY * kSunY + kSunZ * kSunZ);
+    // One sun state drives hillshade, time-of-day tint and post grading.
+    const SunState sun = tr::sunFromTime(opt.time);
 
     for (int y = 0; y < height; ++y) {
       for (int x = 0; x < width; ++x) {
@@ -280,6 +304,13 @@ class TileRenderer {
           color = tr::mixColor(
               color, kShallowWater,
               shallow * (0.58f + 0.18f * (1.f - elevation)));
+          // Shoreline foam is a function of distance to land and phase.
+          const f32 shoreDistance =
+              neighbours.land > 0
+                  ? std::max(0.f,
+                             1.f - 0.25f * static_cast<f32>(neighbours.land))
+                  : 3.f;
+          color = WaterAnimation::coastalFoam(color, shoreDistance, opt.time);
         } else {
           const f32 sandBand = tr::smooth01(0.16f, 0.21f, elevation) *
                                (1.f - tr::smooth01(0.24f, 0.32f, elevation));
@@ -302,6 +333,7 @@ class TileRenderer {
           const f32 foam = std::clamp(flow * 1.3f, 0.f, 1.f) *
                            (0.72f + 0.28f * (ripple + 0.5f));
           color = tr::mixColor(color, kFoam, 0.42f * foam);
+          color = WaterAnimation::riverColor(color, flow, opt.time);
         }
 
         if (opt.plates) {
@@ -314,23 +346,13 @@ class TileRenderer {
         }
 
         if (opt.shading) {
-          // Central-difference surface normal; low sun angle gives long shadows.
-          const f32 nx = -dx * 4.5f;
-          const f32 ny = -dy * 4.5f;
-          const f32 invLen = 1.f / std::sqrt(nx * nx + ny * ny + 1.f);
-          const f32 lambert = std::max(
-              0.f, (nx * kSunX + ny * kSunY + kSunZ) * invLen * kSunInvLen);
-          const f32 light = std::clamp(0.30f + 1.15f * lambert, 0.42f, 1.28f);
-          const f32 neighbourMean =
-              (neighbours.left + neighbours.right + neighbours.up +
-               neighbours.down) *
-              0.25f;
-          const f32 valley = tr::smooth01(0.f, 0.22f, neighbourMean - elevation);
-          const f32 ao = 1.f - 0.28f * valley;
-          const f32 shade = light * ao;
-          // Keep water surfaces calm rather than heavily embossed.
+          // Height-derived normals, baked valley occlusion and a sun that moves
+          // with opt.time; water surfaces stay calm rather than embossed.
+          const f32 shade = Lighting::hillshade(world, x, y, sun) *
+                            Lighting::ambientOcclusion(world, x, y);
           const f32 strength = elevation < tr::kSeaLevel ? 0.35f : 1.f;
           color = tr::mixColor(color, tr::scaleColor(color, shade), strength);
+          color = Lighting::timeOfDayTint(color, sun);
         }
 
         fb.set(x, y, color);
@@ -340,6 +362,126 @@ class TileRenderer {
     if (opt.grid) {
       for (int x = 0; x < width; ++x) fb.set(x, 0, kGridColor);
       for (int y = 0; y < height; ++y) fb.set(0, y, kGridColor);
+    }
+
+    if (opt.postFx) {
+      const std::vector<u32> source = fb.pixels();
+      for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+          const std::size_t index = static_cast<std::size_t>(y) *
+                                        static_cast<std::size_t>(width) +
+                                    static_cast<std::size_t>(x);
+          fb.set(x, y, PostFX::grade(source[index], sun));
+        }
+      }
+      PostFX::vignette(fb, 0.30f);
+      PostFX::bloom(fb, 190u, 0.20f);
+    }
+    return fb;
+  }
+
+  // Isometric beauty pass. Tiles are sorted by elevation so the highest ones
+  // are painted last; every write goes through Framebuffer::set/rect.
+  Framebuffer renderIso(const World& world, const ViewOptions& opt = {}) const {
+    namespace tr = tile_render_detail;
+
+    const int worldW = std::max(0, world.width());
+    const int worldH = std::max(0, world.height());
+    if (worldW <= 0 || worldH <= 0) return Framebuffer(0, 0);
+
+    constexpr f32 kTileW = 8.f;
+    constexpr f32 kTileH = 4.f;
+    constexpr f32 kHeightScale = 6.f;
+    constexpr int kMargin = 16;
+
+    const int originX =
+        kMargin + static_cast<int>(std::lround((worldH - 1) * kTileW * 0.5f));
+    const int originY = kMargin + static_cast<int>(std::ceil(kHeightScale));
+    const int spanX = std::max(0, worldW + worldH - 2);
+    const int frameW = 2 * kMargin + spanX * 4 + 1;
+    const int frameH = 2 * kMargin +
+                       static_cast<int>(std::ceil(kHeightScale)) + spanX * 2 +
+                       24;
+
+    Framebuffer fb(frameW, frameH);
+    fb.clear(tr::packRgb(12.f, 20.f, 30.f));
+
+    // Reuse the graded top-down colours so both modes share one palette.
+    const Framebuffer native = render(world, opt);
+    const std::vector<u32>& nativePixels = native.pixels();
+
+    struct DrawItem {
+      f32 elevation;
+      int x;
+      int y;
+    };
+    std::vector<DrawItem> items;
+    items.reserve(static_cast<std::size_t>(worldW) *
+                  static_cast<std::size_t>(worldH));
+    for (int y = 0; y < worldH; ++y) {
+      for (int x = 0; x < worldW; ++x) {
+        const Tile* tile = world.tileAt(x, y);
+        if (tile == nullptr) continue;
+        items.push_back({std::clamp(tile->elevation, 0.f, 1.f), x, y});
+      }
+    }
+    std::sort(items.begin(), items.end(),
+              [](const DrawItem& a, const DrawItem& b) {
+                if (a.elevation != b.elevation) return a.elevation < b.elevation;
+                if (a.x + a.y != b.x + b.y) return a.x + a.y < b.x + b.y;
+                return a.x < b.x;
+              });
+
+    const IsoProjector iso(originX, originY, kTileW, kTileH, kHeightScale);
+    for (const DrawItem& item : items) {
+      const std::size_t index = static_cast<std::size_t>(item.y) *
+                                    static_cast<std::size_t>(worldW) +
+                                static_cast<std::size_t>(item.x);
+      if (index >= nativePixels.size()) continue;
+      const u32 color = nativePixels[index];
+      const Vec2i p = iso.project(item.x, item.y, item.elevation);
+
+      // Short vertical skirt gives each tile a raised silhouette.
+      const int skirt =
+          static_cast<int>(std::lround(item.elevation * kHeightScale));
+      fb.rect(p.x - 3, p.y + 2, 7, skirt, tr::scaleColor(color, 0.58f));
+
+      // Upper face: a 9x5 isometric diamond.
+      for (int dy = -2; dy <= 2; ++dy) {
+        const int half = 4 - 2 * std::abs(dy);
+        fb.rect(p.x - half, p.y + dy, half * 2 + 1, 1, color);
+      }
+      fb.rect(p.x - 1, p.y - 2, 3, 1, tr::scaleColor(color, 1.16f));
+    }
+
+    if (opt.particles) {
+      ParticleSystem particles;
+      const unsigned seed = world.seed();
+      for (int i = 0; i < 24; ++i) {
+        const f32 px = kMargin + tr::hashUnit(i, 7, seed) *
+                                     static_cast<f32>(frameW - 2 * kMargin);
+        const f32 py = kMargin + tr::hashUnit(i, 11, seed ^ 0xA5A5A5A5u) *
+                                     static_cast<f32>(frameH - 2 * kMargin - 24);
+        particles.spawn(static_cast<u8>(i % 5), px, py, 1.f, -1.f, 1000.f,
+                        seed + static_cast<unsigned>(i));
+      }
+      particles.update(std::clamp(opt.time, 0.f, 1.f) * 0.5f);
+
+      const u32 particleColor = tr::packRgb(255.f, 232.f, 150.f);
+      for (const Particle& particle : particles.all()) {
+        const int px = static_cast<int>(std::lround(particle.x));
+        const int py = static_cast<int>(std::lround(particle.y));
+        fb.rect(px, py, 2, 2, particleColor);
+      }
+
+      const std::string hud =
+          "TF 25D P" + std::to_string(opt.time).substr(0, 4);
+      const std::string count = "PT " + std::to_string(particles.size());
+      fb.rect(0, frameH - 22, 240, 22, tr::packRgb(10.f, 16.f, 24.f));
+      BitmapFont::drawText(fb, 4, frameH - 18, hud,
+                           tr::packRgb(255.f, 220.f, 150.f), 2);
+      BitmapFont::drawText(fb, 4, frameH - 8, count,
+                           tr::packRgb(180.f, 230.f, 255.f), 1);
     }
     return fb;
   }

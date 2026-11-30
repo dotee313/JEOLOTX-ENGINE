@@ -71,10 +71,10 @@ The tool prints world size, chunk count, framebuffer size, and seed.
 | Subsystem | Milestone 0 state | Final target |
 |---|---|---|
 | Terrain | domain warp, 5-octave fBm, Voronoi plates, droplet erosion, D8 rivers, continuous biome weights | M1 delivered; later refinements (weathering, sediment types) |
-| Rendering | framebuffer + PNG + optional X11 | dynamic lighting, normals, particles, water, post FX, 2.5D |
-| Settlements | `EntityRegistry` only | population, growth, migration, production, trade |
-| Politics | `owner`/`control` fields reserved | families, legitimacy, satisfaction, revolutions, vassals |
-| Borders | `control` field reserved | control gradients, contested zones, border creep |
+| Rendering | height-derived hillshade/AO, day/night grading, animated rivers/foam, particles, bloom/vignette, isometric 2.5D | GPU backends and shader shadows remain future work |
+| Settlements | settlement-level population, food, housing, sanitation, growth/famine, migration, physical trade routes, taxation | political control and war effects added in M4/M5 |
+| Politics | families, offices, four governments, legitimacy, class/region satisfaction, revolutions, trust/fear/respect, casus belli, vassals | UI and war integration in M5/M6 |
+| Borders | kingdom `control` field reserved; control-field module in M5 | control gradients, contested zones, border creep |
 | Scripting | none | Lua or C# via Mono |
 | GPU RHI | `IRHI` interface + software backend | Vulkan / Metal / D3D12 |
 

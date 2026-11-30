@@ -35,6 +35,10 @@ struct Options {
   bool rivers = true;
   bool plates = false;
   bool shading = true;
+  tf::f32 time = 0.25f;
+  bool postFx = true;
+  bool particles = false;
+  bool mode25d = false;
 };
 
 void usage() {
@@ -50,7 +54,11 @@ void usage() {
             << "  --rivers     draw rivers (default)\n"
             << "  --no-rivers  hide rivers\n"
             << "  --plates     tint plate boundaries\n"
-            << "  --no-shading disable hillshade/AO for A/B comparison\n";
+            << "  --no-shading disable hillshade/AO for A/B comparison\n"
+            << "  --time F     sun/animation phase 0..1 (default 0.25)\n"
+            << "  --no-postfx  disable grade, vignette and bloom\n"
+            << "  --particles  draw particles and HUD text in 2.5D mode\n"
+            << "  --25d        use the isometric 2.5D renderer\n";
 }
 
 bool parseInt(const std::string& text, long long& value) {
@@ -69,6 +77,17 @@ bool parseUInt(const std::string& text, unsigned long long& value) {
   try {
     std::size_t used = 0;
     value = std::stoull(text, &used, 10);
+    return used == text.size();
+  } catch (...) {
+    return false;
+  }
+}
+
+bool parseFloat(const std::string& text, double& value) {
+  if (text.empty()) return false;
+  try {
+    std::size_t used = 0;
+    value = std::stod(text, &used);
     return used == text.size();
   } catch (...) {
     return false;
@@ -95,6 +114,7 @@ bool parseOptions(int argc, char** argv, Options& opt) {
     std::string value;
     long long number = 0;
     unsigned long long unsignedNumber = 0;
+    double realNumber = 0.0;
     if (arg == "--help" || arg == "-h") {
       usage();
       return false;
@@ -110,6 +130,12 @@ bool parseOptions(int argc, char** argv, Options& opt) {
       opt.plates = true;
     } else if (arg == "--no-shading") {
       opt.shading = false;
+    } else if (arg == "--no-postfx") {
+      opt.postFx = false;
+    } else if (arg == "--particles") {
+      opt.particles = true;
+    } else if (arg == "--25d") {
+      opt.mode25d = true;
     } else if (takeValue("--width", value)) {
       if (!parseInt(value, number)) return false;
       opt.width = static_cast<int>(std::clamp<long long>(number, 1, 4096));
@@ -122,6 +148,9 @@ bool parseOptions(int argc, char** argv, Options& opt) {
     } else if (takeValue("--seed", value)) {
       if (!parseUInt(value, unsignedNumber)) return false;
       opt.seed = static_cast<unsigned>(unsignedNumber);
+    } else if (takeValue("--time", value)) {
+      if (!parseFloat(value, realNumber)) return false;
+      opt.time = static_cast<tf::f32>(std::clamp(realNumber, 0.0, 1.0));
     } else if (takeValue("--out", value)) {
       opt.out = value;
     } else if (takeValue("--terrain", value)) {
@@ -196,41 +225,46 @@ int main(int argc, char** argv) {
   } else {
     world.generate(opt.seed);
   }
-  const int tileW = world.width();
-  const int tileH = world.height();
-
+  const tf::TileRenderer renderer;
   tf::ViewOptions view;
   view.rivers = opt.rivers;
   view.plates = opt.plates;
   view.shading = opt.shading;
+  view.time = opt.time;
+  view.postFx = opt.postFx;
+  view.particles = opt.particles;
+  view.mode25d = opt.mode25d;
   // At native scale the renderer can draw the grid itself; larger scales draw
   // it after upscaling below so lines stay exactly one pixel wide.
-  view.grid = opt.grid && opt.scale == 1;
-  const tf::Framebuffer native = tf::TileRenderer().render(world, view);
+  view.grid = opt.grid && opt.scale == 1 && !opt.mode25d;
+  const tf::Framebuffer native = opt.mode25d ? renderer.renderIso(world, view)
+                                             : renderer.render(world, view);
+  const int nativeW = native.width();
+  const int nativeH = native.height();
 
-  const int frameW = tileW * opt.scale;
-  const int frameH = tileH * opt.scale;
+  const int frameW = nativeW * opt.scale;
+  const int frameH = nativeH * opt.scale;
   tf::Framebuffer fb(frameW, frameH);
 
   // Bilinear sampling of the native colours softens tile seams, while keeping
   // the centre tile dominant (the current visual softness).
   const auto& nativePixels = native.pixels();
   const auto at = [&](int x, int y) -> tf::u32 {
-    const int cx = std::clamp(x, 0, tileW - 1);
-    const int cy = std::clamp(y, 0, tileH - 1);
-    return nativePixels[static_cast<std::size_t>(cy) * static_cast<std::size_t>(tileW) +
+    const int cx = std::clamp(x, 0, nativeW - 1);
+    const int cy = std::clamp(y, 0, nativeH - 1);
+    return nativePixels[static_cast<std::size_t>(cy) * static_cast<std::size_t>(nativeW) +
                         static_cast<std::size_t>(cx)];
   };
   for (int py = 0; py < frameH; ++py) {
     for (int px = 0; px < frameW; ++px) {
       const float fx = std::clamp((px + 0.5f) / opt.scale - 0.5f,
-                                  0.f, static_cast<float>(tileW - 1));
+                                  0.f, static_cast<float>(nativeW - 1));
       const float fy = std::clamp((py + 0.5f) / opt.scale - 0.5f,
-                                  0.f, static_cast<float>(tileH - 1));
+                                  0.f, static_cast<float>(nativeH - 1));
       const int x0 = static_cast<int>(std::floor(fx));
       const int y0 = static_cast<int>(std::floor(fy));
-      const int x1 = std::min(x0 + 1, tileW - 1);
-      const int y1 = std::min(y0 + 1, tileH - 1);
+      const int x1 = std::min(x0 + 1, nativeW - 1);
+      const int y1 = std::min(y0 + 1, nativeH - 1);
       const float tx = fx - static_cast<float>(x0);
       const float ty = fy - static_cast<float>(y0);
       const tf::u32 center = at(x0, y0);
@@ -254,13 +288,18 @@ int main(int argc, char** argv) {
   std::cout << "TerraForge Milestone 1\n"
             << "  seed: " << opt.seed << "\n"
             << "  terrain: " << opt.terrain << "\n"
-            << "  world: " << tileW << "x" << tileH << " tiles\n"
+            << "  world: " << world.width() << "x" << world.height()
+            << " tiles\n"
             << "  chunks: " << world.chunkCount() << " (" << world.chunkCols()
             << "x" << world.chunkRows() << ")\n"
             << "  framebuffer: " << frameW << "x" << frameH << " px (scale "
             << opt.scale << ")\n"
             << "  rivers: " << riverTiles << " tiles\n"
-            << "  shading: " << (opt.shading ? "on" : "off") << "\n";
+            << "  shading: " << (opt.shading ? "on" : "off") << "\n"
+            << "  sun phase: " << opt.time << "\n"
+            << "  mode: " << (opt.mode25d ? "25d isometric" : "top-down")
+            << "\n"
+            << "  post fx: " << (opt.postFx ? "on" : "off") << "\n";
 
   tf::SoftwareRHI software;
   software.present(fb);  // headless backend: frame stays in memory
@@ -279,7 +318,9 @@ int main(int argc, char** argv) {
 
 #ifdef TF_ENABLE_X11
   tf::X11Window window;
-  const std::string title = "TerraForge M1 - seed " + std::to_string(opt.seed);
+  const std::string title = std::string("TerraForge ") +
+                            (opt.mode25d ? "M2 25D" : "M1") + " - seed " +
+                            std::to_string(opt.seed);
   if (window.open(frameW, frameH, title.c_str())) {
     tf::IRHI* rhi = &window;
     while (!window.shouldClose()) {

@@ -116,3 +116,132 @@ Explicitly out of scope for M1: GPU backends, scripting, gameplay systems.
 - `tf_m1_preview`: 256×256 tiles → 16 chunks → 512×512 RGBA PNG, 4,024 river
   tiles; `tf_m0_preview` still renders the classic generator for regression.
 - All eight biomes present; weights normalized; classic M0 tests unchanged.
+
+---
+
+# MILESTONE 2 — Visual Fidelity
+
+**Status:** modules complete; renderer integration in progress.
+
+## Delivered
+
+- `render/Lighting.hpp` — sun-altitude/azimuth hillshade from height gradients,
+  baked AO in valleys, dawn/dusk warm tint, cool night tint.
+- `render/WaterAnimation.hpp` — flow- and time-driven river highlights and
+  shoreline foam.
+- `render/Particles.hpp` — deterministic smoke/dust/spark/rain/snow records
+  with fixed-step update and a 4096-particle cap.
+- `render/PostFX.hpp` — colour grading, radial vignette, 3×3 bright-pass bloom.
+- `render/IsoProjector.hpp` — height-aware isometric projection for 2.5D.
+- `render/BitmapFont.hpp` — tiny 3×5 deterministic HUD font.
+- `tests/visual_tests.cpp` — 39 PASS checks for all modules.
+- ADR-009 (lighting) and ADR-010 (particles / 2.5D).
+
+## Deferred to later milestones
+
+- GPU backends (Vulkan/Metal/D3D12), shader-based lighting, full shadow maps.
+- M6 adds the interactive HUD and animated presentation of these systems.
+
+---
+
+# MILESTONE 3 — Settlements & Population
+
+**Status:** complete and verified locally.
+
+## Delivered
+
+- `sim/Rng.hpp` — seeded splitmix64, no global randomness.
+- `sim/Settlement.hpp` — per-settlement population, food, housing, sanitation,
+  defence, wealth, per-resource stock and satisfaction.
+- `sim/Economy.hpp` — tile/weight-derived production, taxation and revenue.
+- `sim/SettlementSim.hpp` — 20 Hz fixed-step growth, famine, disease, refugee
+  migration, physical trade routes with blockage, and deterministic state.
+- `tests/sim_tests.cpp` — 47 PASS checks including identical-state determinism.
+- ADR-011 (population ownership) and ADR-012 (physical trade routes).
+
+## Deferred to later milestones
+
+- M4 adds families/governments that set tax rates and offices.
+- M5 adds control fields that determine route blockage during war.
+- M6 adds save/load and UI for settlements and routes.
+
+---
+
+# MILESTONE 4 — Politics & Factions
+
+**Status:** complete and verified locally.
+
+## Delivered
+
+- `pol/Ideology.hpp`, `pol/Faction.hpp` — dynasties with wealth, prestige,
+  three-axis ideology, offices and concrete grievances.
+- `pol/Kingdom.hpp` — monarchy/republic/junta/theocracy with distinct
+  legitimacy sources, succession weakness, coups, heresy and vassalage.
+- `pol/Satisfaction.hpp` — multi-factor, class- and region-specific
+  satisfaction with class-specific rebellion thresholds.
+- `pol/Diplomacy.hpp` — separate trust/fear/respect, casus belli events,
+  legitimacy cost for unjust wars, coalition risk and peace.
+- `pol/PoliticsSim.hpp` — seeded fixed-step orchestration; revolutions emerge
+  from conditions and spread by ideological/grievance similarity.
+- `tests/politics_tests.cpp` — 70 PASS checks, including a monarchy collapsing
+  from famine + high tax + weak heir with no external attack.
+- ADR-011 and ADR-012 cover the population/trade foundations used here.
+
+## Deferred to later milestones
+
+- M5 connects kingdom wealth/legitimacy to control fields and warfare.
+- M6 exposes policies, coups and diplomacy through the playable UI and saves.
+
+---
+
+# MILESTONE 5 — Borders & War
+
+**Status:** complete and verified locally.
+
+## Delivered
+
+- `pol/Control.hpp` — per-kingdom control fields that radiate from population
+  centres, project from armies, decay without maintenance and creep culturally;
+  contested and lawless-frontier detection.
+- `sim/Army.hpp` / `sim/WarSim.hpp` — infantry/archer/cavalry/ship with terrain
+  modifiers, supply, morale, deterministic pathing and combat resolution.
+- `render/BorderRenderer.hpp` — gradient blending by control strength,
+  desaturated lawless zones and pulsing contested tiles.
+- `tests/border_tests.cpp` — 50 PASS checks including downhill-free control
+  radiate/decay, infantry advantage in mountains, cavalry on plains, and
+  deterministic combat over 200 ticks.
+- ADR-003 and ADR-014 define the chunk/control architecture used here.
+
+## Deferred to later milestones
+
+- M6 wires control and war into the playable runtime, UI and save file.
+
+---
+
+# MILESTONE 6 — Vertical Slice Polish
+
+**Status:** subsystems in progress; final app and verification pending.
+
+## Delivered so far
+
+- `sim/SimScheduler.hpp` — Chebyshev-distance LOD over chunks (periods
+  1/4/16/64), player-attention override for 256 updates, deterministic camera
+  traces; `tests/lod_tests.cpp` with 70 PASS checks.
+- ADR-013 (versioned saves), ADR-014 (LOD) and ADR-015 (playable runtime).
+
+## Still to integrate
+
+- Versioned `SaveGame` for world, settlements, politics, control and armies.
+- `apps/tf_god_sim.cpp` — headless scripted mode and optional X11 play mode
+  with camera, inspection, god tools, war/revolution triggers and save/load.
+- Final performance report, CI artifacts and the closing release commit.
+
+### Local results (M2)
+
+- `ctest -R 'tf_(core|terrain|visual|visual_integration)_tests'`: 4/4 passed;
+  `visual_tests` 39 PASS, `visual_integration_tests` 13 PASS.
+- `tf_m2_preview` wrote five PNGs: dawn/noon/dusk/night (128×128) and a
+  1049×570 isometric frame. Mean brightness: noon 106.7, dawn 20.1, dusk 20.5,
+  night 14.8 — day/night grading is visibly distinct.
+- Repeated renders with the same seed and time are byte-identical; 25D output
+  uses a different framebuffer size from the top-down view.

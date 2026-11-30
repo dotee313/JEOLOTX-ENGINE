@@ -57,6 +57,17 @@ add_custom_target(tf_m1_preview
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
     COMMENT "Generating Milestone 1 terrain preview (erosion + rivers)")
 
+add_executable(tf_visual apps/tf_visual.cpp)
+target_link_libraries(tf_visual PRIVATE tf_render tf_core)
+
+add_custom_target(tf_m2_preview
+    COMMAND tf_visual --headless --out-prefix ${CMAKE_BINARY_DIR}/terraforge_m2_
+            --scale 1
+    DEPENDS tf_visual
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+    COMMENT "Generating Milestone 2 day/night and isometric previews")
+
+
 # ---------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------
@@ -66,7 +77,8 @@ if(TF_BUILD_TESTS)
     target_link_libraries(tf_core_tests PRIVATE tf_core)
     add_test(NAME tf_core_tests COMMAND tf_core_tests)
 
-    foreach(extra_test terrain_tests visual_tests sim_tests politics_tests border_tests)
+    foreach(extra_test terrain_tests visual_tests visual_integration_tests sim_tests
+                    politics_tests border_tests lod_tests save_tests god_tests)
         if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/${extra_test}.cpp)
             add_executable(tf_${extra_test} tests/${extra_test}.cpp)
             target_link_libraries(tf_${extra_test} PRIVATE tf_core)
