@@ -19,7 +19,7 @@ API=21
 TARGET_API=33
 OUT="$ROOT/build/apk"
 DIST="$ROOT/dist"
-APK="$DIST/Age-of-Trade-Winds-v0.3.3.apk"
+APK="$DIST/Age-of-Trade-Winds-v0.4.0.apk"
 
 mkdir -p "$OUT/jni/arm64-v8a" "$OUT/classes" "$OUT/dex" "$OUT/gen" "$DIST"
 rm -rf "$OUT/res" "$OUT/res_apk" "$OUT/res.flata"

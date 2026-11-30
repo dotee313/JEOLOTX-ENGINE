@@ -28,7 +28,7 @@ make play       # يبدأ اللعبة التفاعلية
 
 ### على أندرويد (APK جاهز، بدون طرفية)
 
-حمّل [`Age-of-Trade-Winds-v0.3.3.apk`](https://github.com/dotee313/JEOLOTX-ENGINE/releases/download/v0.3.3/Age-of-Trade-Winds-v0.3.3.apk) من [الإصدار v0.3.3](https://github.com/dotee313/JEOLOTX-ENGINE/releases/tag/v0.3.3)، ثم افتحه على هاتفك وثبّته. التطبيق واجهة خاصة به (أزرار + حقل أوامر) ولا يحتاج Termux ولا أي طرفية خارجية. يعمل على **أندرويد 5.0+** ويحتوي مكتبات **ARM64 وARM32**. المستودع عام، لذا يعمل رابط التحميل مباشرة.
+حمّل [`Age-of-Trade-Winds-v0.4.0.apk`](https://github.com/dotee313/JEOLOTX-ENGINE/releases/download/v0.4.0/Age-of-Trade-Winds-v0.4.0.apk) من [الإصدار v0.4.0](https://github.com/dotee313/JEOLOTX-ENGINE/releases/tag/v0.4.0)، ثم افتحه على هاتفك وثبّته. التطبيق فيه **خريطة 2D تفاعلية** (سحب، تكبير بإصبعين، نقر على إقليم لعرض معلوماته) مع أزرار وحقل أوامر، ولا يحتاج Termux. يعمل على **أندرويد 5.0+** ويحتوي مكتبات **ARM64 وARM32**. المستودع عام، لذا يعمل رابط التحميل مباشرة.
 
 إن أردت البناء من المصدر على هاتفك (اختياري):
 
