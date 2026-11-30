@@ -115,12 +115,12 @@ def build():
     A = lambda n: NS
     chunks.append(start_element(p, None, "manifest", [
         (None, "package", TYPE_STRING, "com.jeolotx"),
-        (A("versionCode"), "versionCode", TYPE_INT_DEC, 2),
-        (A("versionName"), "versionName", TYPE_STRING, "1.1"),
+        (A("versionCode"), "versionCode", TYPE_INT_DEC, 3),
+        (A("versionName"), "versionName", TYPE_STRING, "1.2"),
     ]))
     chunks.append(start_element(p, None, "uses-sdk", [
         (A("minSdkVersion"), "minSdkVersion", TYPE_INT_DEC, 21),
-        (A("targetSdkVersion"), "targetSdkVersion", TYPE_INT_DEC, 34),
+        (A("targetSdkVersion"), "targetSdkVersion", TYPE_INT_DEC, 33),
     ]))
     chunks.append(end_element(p, None, "uses-sdk"))
     chunks.append(start_element(p, None, "application", [

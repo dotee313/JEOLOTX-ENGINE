@@ -8,15 +8,28 @@ import zipfile
 
 
 def write_aligned(apk, files):
-    """files: list of (zip_path, disk_path). .so entries are 4096-aligned."""
+    """files: list of (zip_path, disk_path).
+
+    - .so entries: STORED and 4096-byte aligned (zipalign -p 4096).
+    - resources.arsc: STORED and 4-byte aligned (required since Android 11).
+    """
     with zipfile.ZipFile(apk, "w") as z:
         for name, path in files:
             zi = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
             raw = open(path, "rb").read()
-            zi.compress_type = zipfile.ZIP_STORED if name.endswith(".so") else zipfile.ZIP_DEFLATED
+            stored = name.endswith(".so") or name == "resources.arsc"
+            zi.compress_type = zipfile.ZIP_STORED if stored else zipfile.ZIP_DEFLATED
             zi.external_attr = (0o644 & 0xFFFF) << 16
-            # تُخزَّن مكتبات .so بدون ضغط؛ لا نضيف معاملات ZIP خاصة
-            # ليُقبل APK من أكبر عدد ممكن من مُثبِّتات أندرويد.
+            align = 4096 if name.endswith(".so") else (4 if name == "resources.arsc" else None)
+            if align:
+                # Local header = 30 bytes + UTF-8 filename + extra field.
+                pos = z.fp.tell() + 30 + len(name.encode("utf-8"))
+                pad = (-pos) % align
+                if align == 4096 and pad < 4:
+                    pad += align
+                if pad >= 4:
+                    # 0xD935 is the standard Android zipalign extra field.
+                    zi.extra = struct.pack("<HH", 0xD935, pad - 4) + b"\0" * (pad - 4)
             z.writestr(zi, raw)
 
 

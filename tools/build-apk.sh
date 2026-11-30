@@ -16,11 +16,13 @@ RES="$NDK/toolchains/llvm/prebuilt/linux-x86_64/lib/clang/18"
 LINKLIB=${ANDROID_LINKLIB:-/data/data/com.foxdebug.acode/cache/opencode/android-linklib}
 JAR="$SDK/platforms/android-34/android.jar"
 API=21
+TARGET_API=33
 OUT="$ROOT/build/apk"
 DIST="$ROOT/dist"
-APK="$DIST/Age-of-Trade-Winds-v0.3.2.apk"
+APK="$DIST/Age-of-Trade-Winds-v0.3.3.apk"
 
 mkdir -p "$OUT/jni/arm64-v8a" "$OUT/classes" "$OUT/dex" "$OUT/gen" "$DIST"
+rm -rf "$OUT/res" "$OUT/res_apk" "$OUT/res.flata"
 rm -f "$OUT/AndroidManifest.xml" "$OUT/resources.arsc" "$OUT/resources.ap_"
 
 echo "+ بناء مكتبة JNI (ARM64, Android $API)..."
@@ -62,15 +64,25 @@ echo "+ إنشاء AndroidManifest.xml..."
 AAPT2=${AAPT2:-$(command -v aapt2 || true)}
 if [ -n "$AAPT2" ] && LD_LIBRARY_PATH=${AAPT2_LIBS:-${LD_LIBRARY_PATH:-}} "$AAPT2" version >/dev/null 2>&1; then
     echo "  (باستخدام aapt2)"
+    mkdir -p "$OUT/res/drawable"
+    cp "$ROOT/assets/logo.png" "$OUT/res/drawable/app_icon.png"
+    LD_LIBRARY_PATH=${AAPT2_LIBS:-${LD_LIBRARY_PATH:-}} "$AAPT2" compile --dir "$OUT/res" -o "$OUT/res.flata"
     LD_LIBRARY_PATH=${AAPT2_LIBS:-${LD_LIBRARY_PATH:-}} "$AAPT2" link -o "$OUT/resources.ap_" -I "$JAR" \
         --manifest "$ROOT/android/app/src/main/AndroidManifest.xml" \
-        --java "$OUT/gen" --min-sdk-version $API --target-sdk-version 34
-    python3 - "$OUT/resources.ap_" "$OUT" <<'PY'
+        --java "$OUT/gen" -R "$OUT/res.flata" \
+        --min-sdk-version $API --target-sdk-version $TARGET_API
+    python3 - "$OUT/resources.ap_" "$OUT" "$OUT/res_apk" <<'PY'
 import sys, zipfile, os
 z = zipfile.ZipFile(sys.argv[1])
-for n in ('AndroidManifest.xml', 'resources.arsc'):
-    if n in z.namelist():
-        open(os.path.join(sys.argv[2], n), 'wb').write(z.read(n))
+for n in z.namelist():
+    if n in ('AndroidManifest.xml', 'resources.arsc'):
+        out = os.path.join(sys.argv[2], n)
+    elif n.startswith('res/'):
+        out = os.path.join(sys.argv[3], n)
+    else:
+        continue
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    open(out, 'wb').write(z.read(n))
 PY
 else
     echo "  (aapt2 غير متاح؛ توليد AXML مباشر)"
@@ -81,6 +93,11 @@ echo "+ تجميع APK..."
 EXTRA=""
 if [ -f "$OUT/resources.arsc" ]; then
     EXTRA="resources.arsc=$OUT/resources.arsc"
+fi
+if [ -d "$OUT/res_apk" ]; then
+    for f in $(find "$OUT/res_apk/res" -type f 2>/dev/null); do
+        EXTRA="$EXTRA ${f#$OUT/res_apk/}=$f"
+    done
 fi
 python3 "$ROOT/tools/package_apk.py" "$OUT/unsigned.apk" \
     "$OUT/AndroidManifest.xml" "$OUT/dex/classes.dex" "$OUT/jni" $EXTRA

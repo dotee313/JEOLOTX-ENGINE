@@ -1,12 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.jeolotx"
-    android:versionCode="2"
-    android:versionName="1.1">
+    android:versionCode="3"
+    android:versionName="1.2">
 
-    <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="34" />
+    <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="33" />
 
-    <application android:label="Age of Trade Winds">
+    <application
+        android:label="Age of Trade Winds"
+        android:icon="@drawable/app_icon"
+        android:extractNativeLibs="true">
         <activity
             android:name="com.jeolotx.MainActivity"
             android:exported="true"
