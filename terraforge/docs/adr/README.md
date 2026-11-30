@@ -17,6 +17,7 @@
 | [013](ADR-013-versioned-save.md) | Versioned text save format for the whole world state | Accepted |
 | [014](ADR-014-lod-streaming.md) | Distance-based simulation LOD over chunks | Accepted |
 | [015](ADR-015-vertical-slice-runtime.md) | Playable vertical slice as a headless-first desktop app | Accepted |
+| [016](ADR-016-control-fields.md) | Continuous control fields instead of binary ownership | Accepted |
 
 Every non-trivial architectural decision added in later milestones must be
 recorded here before the corresponding commit.
