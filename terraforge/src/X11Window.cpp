@@ -4,10 +4,12 @@
 
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
+#include <X11/keysym.h>
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdlib>
+#include <deque>
 #include <limits>
 
 namespace tf {
@@ -21,6 +23,7 @@ struct X11Window::Impl {
   int height = 0;
   Atom wmDelete = 0;
   bool shouldClose = false;
+  std::deque<int> keys;
 };
 
 namespace {
@@ -158,9 +161,15 @@ void X11Window::pollEvents() {
       case Expose:
         // The next present() redraws the whole framebuffer.
         break;
-      case KeyPress:
-        p->shouldClose = true;
+      case KeyPress: {
+        const KeySym symbol = XLookupKeysym(&event.xkey, 0);
+        if (symbol == XK_q) {
+          p->shouldClose = true;
+        } else {
+          p->keys.push_back(static_cast<int>(symbol));
+        }
         break;
+      }
       case ClientMessage:
         if (event.xclient.format == 32 &&
             static_cast<Atom>(event.xclient.data.l[0]) == p->wmDelete) {
@@ -174,6 +183,14 @@ void X11Window::pollEvents() {
         break;
     }
   }
+}
+
+bool X11Window::popKey(int* keysym) {
+  Impl* p = impl_.get();
+  if (p == nullptr || p->keys.empty()) return false;
+  if (keysym != nullptr) *keysym = p->keys.front();
+  p->keys.pop_front();
+  return true;
 }
 
 bool X11Window::shouldClose() const {

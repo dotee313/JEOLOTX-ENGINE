@@ -104,6 +104,7 @@ class SettlementSim {
   }
 
   std::vector<TradeRoute>& routes() { return routes_; }
+  const std::vector<TradeRoute>& routes() const { return routes_; }
 
   void tick(World& w, f32 dt, f32 taxRate = 0.1f) {
     if (!std::isfinite(dt) || dt <= 0.f) {

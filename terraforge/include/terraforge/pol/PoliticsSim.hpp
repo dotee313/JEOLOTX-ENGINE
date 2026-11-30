@@ -144,6 +144,7 @@ class FactionSystem {
   }
 
   std::vector<Kingdom>& kingdoms() { return kingdoms_; }
+  const std::vector<Kingdom>& kingdoms() const { return kingdoms_; }
 
   void assignOffice(u64 kingdom, u64 familyId, const std::string& office) {
     Family* target = mutableFamily(familyId);

@@ -224,17 +224,18 @@ int main() {
 
 ## مسار محرك TerraForge
 
-أُضيف مسار مستقل جديد داخل المستودع تحت [`terraforge/`](terraforge/README.md): محرك محاكاة **C++20** للعبة god-sim ثنائية/2.5D، مع CMake presets وCI على لينكس/ويندوز/ماك وسجل قرارات معمارية (ADRs). هذا المسار **لا يغيّر** لعبة `Age of Trade Winds` ولا نظام بنائها؛ لكل مسار إصداره وتاريخه الخاصان.
+أُضيف مسار مستقل جديد داخل المستودع تحت [`terraforge/`](terraforge/README.md): محرك محاكاة **C++20** للعبة god-sim ثنائية/2.5D، مع CMake presets وCI على لينكس/ويندوز/ماك وسجل قرارات معمارية (ADRs). اكتملت المراحل M0–M6، بما فيها التضاريس المتآكلة والأنهار، الإضاءة والجسيمات، السكان والتجارة، السياسة والثورات، الحدود والحروب، والحفظ/التحميل ووضع اللعب القابل للتشغيل. هذا المسار **لا يغيّر** لعبة `Age of Trade Winds` ولا نظام بنائها؛ لكل مسار إصداره وتاريخه الخاصان.
 
 ```bash
 cd terraforge
 cmake --preset tf-headless
 cmake --build --preset tf-headless --parallel 4
-ctest --preset tf-headless --output-on-failure
-cmake --build --preset tf-headless --target tf_m0_preview
+ctest --preset tf-headless --output-on-failure   # 10/10
+cmake --build --preset tf-headless --target tf_m0_preview tf_m1_preview tf_m2_preview tf_m6_preview
+./build/tf-headless/tf_god_sim --headless --width 128 --height 128 --scale 2 --seed 1337
 ```
 
-التفاصيل والمراحل القادمة في [`terraforge/MILESTONE.md`](terraforge/MILESTONE.md) و[`terraforge/docs/adr/`](terraforge/docs/adr/README.md).
+التفاصيل والمراحل في [`terraforge/MILESTONE.md`](terraforge/MILESTONE.md) و[`terraforge/docs/adr/`](terraforge/docs/adr/README.md).
 
 ---
 

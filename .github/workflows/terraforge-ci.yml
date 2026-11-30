@@ -49,6 +49,7 @@ jobs:
           cmake --build terraforge/build --config Release --target tf_m0_preview
           cmake --build terraforge/build --config Release --target tf_m1_preview
           cmake --build terraforge/build --config Release --target tf_m2_preview
+          cmake --build terraforge/build --config Release --target tf_m6_preview
 
       - name: Documentation guard
         if: runner.os == 'Linux'
@@ -67,4 +68,6 @@ jobs:
             terraforge/build/terraforge_m0.png
             terraforge/build/terraforge_m1.png
             terraforge/build/terraforge_m2_*.png
+            terraforge/build/terraforge_m6.png
+            terraforge/build/terraforge_m6_report.txt
           if-no-files-found: error

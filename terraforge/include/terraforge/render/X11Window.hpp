@@ -4,6 +4,7 @@
 // Optional Xlib presentation backend. Only enabled when TF_ENABLE_X11 is set.
 #ifdef TF_ENABLE_X11
 
+#include <deque>
 #include <memory>
 
 #include "terraforge/render/RHI.hpp"
@@ -18,6 +19,8 @@ class X11Window : public IRHI {
   bool open(int w, int h, const char* title);
   void present(const Framebuffer& fb) override;
   void pollEvents();
+  /** Returns the next queued key symbol (X11 KeySym), if any. */
+  bool popKey(int* keysym);
   bool shouldClose() const;
   void close();
 

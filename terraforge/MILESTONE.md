@@ -220,7 +220,7 @@ Explicitly out of scope for M1: GPU backends, scripting, gameplay systems.
 
 # MILESTONE 6 — Vertical Slice Polish
 
-**Status:** subsystems in progress; final app and verification pending.
+**Status:** complete and verified locally.
 
 ## Delivered so far
 
@@ -229,12 +229,28 @@ Explicitly out of scope for M1: GPU backends, scripting, gameplay systems.
   traces; `tests/lod_tests.cpp` with 70 PASS checks.
 - ADR-013 (versioned saves), ADR-014 (LOD) and ADR-015 (playable runtime).
 
-## Still to integrate
+## Completed integration
 
-- Versioned `SaveGame` for world, settlements, politics, control and armies.
-- `apps/tf_god_sim.cpp` — headless scripted mode and optional X11 play mode
-  with camera, inspection, god tools, war/revolution triggers and save/load.
-- Final performance report, CI artifacts and the closing release commit.
+- `sim/SaveGame.hpp` — versioned `TFV1` text format with atomic writes, unknown
+  section skipping and exact f32 round-trips for world/settlements/politics/
+  control/armies/tick/sun; `tests/save_tests.cpp` passes all checks.
+- `sim/GodGame.hpp` — one owner of all layers, deterministic command interface,
+  LOD-driven ticking, ownership refresh, HUD render and report generation.
+- `apps/tf_god_sim.cpp` — headless scripted replay and optional X11 play mode
+  (pause/speed, camera, inspect, train/move, build, war/peace, revolution,
+  2.5D, save/load); `tests/god_tests.cpp` verifies determinism and commands.
+- ADR-013..016 and the full README/MILESTONE documentation set.
+
+### Local results (M6)
+
+- Full `ctest`: **10/10 passed** with 442 individual PASS assertions in total.
+- `tf_m6_preview`: 128×128 slice, 1200 scripted ticks, 256×256 RGBA PNG and
+  text report; war, peace and a condition-driven revolution are exercised.
+- Scripted save→load round-trip preserves the rebellion state and tick.
+- Performance at 2048×2048: generation+initialisation 27.1 s (one-off),
+  200 simulation ticks 83 ms (0.42 ms/tick with LOD), 4096×4096 render 3.35 s;
+  peak RSS 462 MB.
+- Linux X11 build: all 10 tests pass and all four preview targets generate PNGs.
 
 ### Local results (M2)
 

@@ -67,6 +67,17 @@ add_custom_target(tf_m2_preview
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
     COMMENT "Generating Milestone 2 day/night and isometric previews")
 
+add_executable(tf_god_sim apps/tf_god_sim.cpp)
+target_link_libraries(tf_god_sim PRIVATE tf_render tf_core)
+
+add_custom_target(tf_m6_preview
+    COMMAND tf_god_sim --headless --width 128 --height 128 --scale 2
+            --seed 1337 --out ${CMAKE_BINARY_DIR}/terraforge_m6.png
+            --report ${CMAKE_BINARY_DIR}/terraforge_m6_report.txt
+    DEPENDS tf_god_sim
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+    COMMENT "Generating Milestone 6 scripted vertical-slice snapshot")
+
 
 # ---------------------------------------------------------------------------
 # Tests
