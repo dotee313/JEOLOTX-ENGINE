@@ -1,5 +1,5 @@
-// TerraForge Milestone 0: generate a world, render it to a CPU framebuffer,
-// optionally show it in an X11 window, and export a PNG preview.
+// TerraForge Milestone 1: generate a world, render terrain with the
+// TileRenderer, optionally show it in an X11 window, and export a PNG preview.
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -14,6 +14,8 @@
 #include "terraforge/core/World.hpp"
 #include "terraforge/render/Framebuffer.hpp"
 #include "terraforge/render/SoftwareRHI.hpp"
+#include "terraforge/render/TileRenderer.hpp"
+#include "terraforge/terrain/TerrainGenerator.hpp"
 
 #ifdef TF_ENABLE_X11
 #include "terraforge/render/X11Window.hpp"
@@ -29,6 +31,10 @@ struct Options {
   std::string out = "terraforge_m0.png";
   bool headless = false;
   bool grid = false;
+  std::string terrain = "full";
+  bool rivers = true;
+  bool plates = false;
+  bool shading = true;
 };
 
 void usage() {
@@ -39,7 +45,12 @@ void usage() {
             << "  --seed N     generation seed (default 1337)\n"
             << "  --out FILE   PNG output path (default terraforge_m0.png)\n"
             << "  --headless   do not open a window\n"
-            << "  --grid       draw 1px tile grid lines\n";
+            << "  --grid       draw 1px tile grid lines\n"
+            << "  --terrain MODE  classic|full generation (default full)\n"
+            << "  --rivers     draw rivers (default)\n"
+            << "  --no-rivers  hide rivers\n"
+            << "  --plates     tint plate boundaries\n"
+            << "  --no-shading disable hillshade/AO for A/B comparison\n";
 }
 
 bool parseInt(const std::string& text, long long& value) {
@@ -91,6 +102,14 @@ bool parseOptions(int argc, char** argv, Options& opt) {
       opt.headless = true;
     } else if (arg == "--grid") {
       opt.grid = true;
+    } else if (arg == "--rivers") {
+      opt.rivers = true;
+    } else if (arg == "--no-rivers") {
+      opt.rivers = false;
+    } else if (arg == "--plates") {
+      opt.plates = true;
+    } else if (arg == "--no-shading") {
+      opt.shading = false;
     } else if (takeValue("--width", value)) {
       if (!parseInt(value, number)) return false;
       opt.width = static_cast<int>(std::clamp<long long>(number, 1, 4096));
@@ -105,6 +124,12 @@ bool parseOptions(int argc, char** argv, Options& opt) {
       opt.seed = static_cast<unsigned>(unsignedNumber);
     } else if (takeValue("--out", value)) {
       opt.out = value;
+    } else if (takeValue("--terrain", value)) {
+      if (value != "classic" && value != "full") {
+        std::cerr << "Invalid terrain mode: " << value << "\n";
+        return false;
+      }
+      opt.terrain = value;
     } else {
       std::cerr << "Unknown argument: " << arg << "\n";
       return false;
@@ -130,92 +155,32 @@ tf::u32 mix(tf::u32 a, tf::u32 b, float t) {
   };
   const auto lerpByte = [&](int shift) {
     return static_cast<tf::u32>(std::lround(channelA(shift) * (1.f - t) +
-                                            channelB(shift) * t));
+                                             channelB(shift) * t));
   };
   return 0xFF000000u | (lerpByte(16) << 16) | (lerpByte(8) << 8) | lerpByte(0);
 }
 
-tf::u32 shade(tf::u32 color, float factor) {
-  const auto scaled = [color, factor](int shift) {
-    const float v = static_cast<float>((color >> shift) & 0xFFu) * factor;
-    return static_cast<tf::u32>(std::clamp(std::lround(v), 0L, 255L));
-  };
-  return 0xFF000000u | (scaled(16) << 16) | (scaled(8) << 8) | scaled(0);
+template <class T>
+concept HasRiverField = requires(const T& t) { t.river; };
+
+bool isRiverTile(const tf::Tile& tile) {
+  if constexpr (HasRiverField<tf::Tile>) {
+    return (static_cast<unsigned>(tile.river) & 1u) != 0u;
+  } else {
+    (void)tile;
+    return false;
+  }
 }
 
-constexpr int biomeIndex(tf::Biome biome) { return static_cast<int>(biome); }
-
-float weightOf(const tf::Tile& tile, tf::Biome biome) {
-  const std::size_t index = static_cast<std::size_t>(biome);
-  return index < std::size(tile.weights) ? tile.weights[index] : 0.f;
-}
-
-// Palette order matches tf::Biome:
-// Ocean, Beach, Grass, Forest, Desert, Mountain, Snow, Wetland.
-const tf::u32 kPalette[] = {
-    makeArgb(18, 48, 92),     // Ocean: deep blue
-    makeArgb(214, 196, 150),  // Beach: tan
-    makeArgb(104, 152, 86),   // Grass: green
-    makeArgb(46, 94, 56),     // Forest: darker green
-    makeArgb(210, 182, 120),  // Desert: sandy
-    makeArgb(118, 106, 96),   // Mountain: grey-brown
-    makeArgb(232, 238, 244),  // Snow
-    makeArgb(30, 90, 88),     // Wetland: dark teal
-};
-
-tf::u32 tileColor(const tf::Tile& tile) {
-  const float e = std::clamp(tile.elevation, 0.f, 1.f);
-  const float m = std::clamp(tile.moisture, 0.f, 1.f);
-
-  tf::u32 color = kPalette[biomeIndex(tf::Biome::Grass)];
-  if (e < 0.18f) {
-    color = kPalette[biomeIndex(tf::Biome::Ocean)];
-  } else if (e < 0.26f) {
-    color = kPalette[biomeIndex(tf::Biome::Beach)];
-  } else if (e > 0.80f) {
-    color = kPalette[biomeIndex(tf::Biome::Mountain)];
-  } else if (m > 0.80f && e < 0.45f) {
-    color = kPalette[biomeIndex(tf::Biome::Wetland)];
-  } else if (m > 0.66f) {
-    color = kPalette[biomeIndex(tf::Biome::Forest)];
-  } else if (m < 0.30f) {
-    color = kPalette[biomeIndex(tf::Biome::Desert)];
-  }
-
-  // Continuous shading avoids flat, quantized tile colors.
-  color = shade(color, 0.88f + 0.18f * e + 0.06f * (m - 0.5f));
-  if (e > 0.80f) {
-    const float snow = std::clamp((e - 0.80f) / 0.15f, 0.f, 1.f);
-    color = mix(color, kPalette[biomeIndex(tf::Biome::Snow)], snow);
-  }
-
-  // Denser forest weight -> darker green canopy.
-  const float forest = weightOf(tile, tf::Biome::Forest);
-  if (forest > 0.15f) {
-    color = shade(color, 1.f - 0.20f * forest);
-  }
-
-  // Blend the full biome-weight spectrum into the elevation/moisture base.
-  float sum = 0.f;
-  for (const float w : tile.weights) sum += w;
-  if (sum > 0.f) {
-    const std::size_t count = std::min(std::size(tile.weights), std::size(kPalette));
-    float r = 0.f, g = 0.f, b = 0.f;
-    for (std::size_t i = 0; i < count; ++i) {
-      const float share = tile.weights[i] / sum;
-      r += static_cast<float>((kPalette[i] >> 16) & 0xFFu) * share;
-      g += static_cast<float>((kPalette[i] >> 8) & 0xFFu) * share;
-      b += static_cast<float>(kPalette[i] & 0xFFu) * share;
+int countRiverTiles(const tf::World& world) {
+  int count = 0;
+  for (int y = 0; y < world.height(); ++y) {
+    for (int x = 0; x < world.width(); ++x) {
+      const tf::Tile* tile = world.tileAt(x, y);
+      if (tile != nullptr && isRiverTile(*tile)) ++count;
     }
-    color = mix(color, makeArgb(static_cast<int>(r), static_cast<int>(g),
-                                static_cast<int>(b)), 0.35f);
   }
-
-  // A light touch of the dominant biome (tile.terrain) keeps it recognizable.
-  if (tile.terrain < std::size(kPalette)) {
-    color = mix(color, kPalette[tile.terrain], 0.20f);
-  }
-  return color;
+  return count;
 }
 
 }  // namespace
@@ -225,25 +190,37 @@ int main(int argc, char** argv) {
   if (!parseOptions(argc, argv, opt)) return 1;
 
   tf::World world(opt.width, opt.height);
-  world.generate(opt.seed);
+  if (opt.terrain == "full") {
+    tf::TerrainGenerator generator;
+    generator.generate(world, opt.seed);
+  } else {
+    world.generate(opt.seed);
+  }
   const int tileW = world.width();
   const int tileH = world.height();
+
+  tf::ViewOptions view;
+  view.rivers = opt.rivers;
+  view.plates = opt.plates;
+  view.shading = opt.shading;
+  // At native scale the renderer can draw the grid itself; larger scales draw
+  // it after upscaling below so lines stay exactly one pixel wide.
+  view.grid = opt.grid && opt.scale == 1;
+  const tf::Framebuffer native = tf::TileRenderer().render(world, view);
 
   const int frameW = tileW * opt.scale;
   const int frameH = tileH * opt.scale;
   tf::Framebuffer fb(frameW, frameH);
 
-  // One color per tile: elevation, moisture and blended biome weights.
-  std::vector<tf::u32> tileColors(static_cast<std::size_t>(tileW) * tileH);
-  for (int y = 0; y < tileH; ++y) {
-    for (int x = 0; x < tileW; ++x) {
-      const tf::Tile* tile = world.tileAt(x, y);
-      tileColors[static_cast<std::size_t>(y) * tileW + x] =
-          tile != nullptr ? tileColor(*tile) : kPalette[0];
-    }
-  }
-
-  // Bilinear sampling of those weight-derived colors softens tile seams.
+  // Bilinear sampling of the native colours softens tile seams, while keeping
+  // the centre tile dominant (the current visual softness).
+  const auto& nativePixels = native.pixels();
+  const auto at = [&](int x, int y) -> tf::u32 {
+    const int cx = std::clamp(x, 0, tileW - 1);
+    const int cy = std::clamp(y, 0, tileH - 1);
+    return nativePixels[static_cast<std::size_t>(cy) * static_cast<std::size_t>(tileW) +
+                        static_cast<std::size_t>(cx)];
+  };
   for (int py = 0; py < frameH; ++py) {
     for (int px = 0; px < frameW; ++px) {
       const float fx = std::clamp((px + 0.5f) / opt.scale - 0.5f,
@@ -256,9 +233,6 @@ int main(int argc, char** argv) {
       const int y1 = std::min(y0 + 1, tileH - 1);
       const float tx = fx - static_cast<float>(x0);
       const float ty = fy - static_cast<float>(y0);
-      const auto at = [&](int x, int y) {
-        return tileColors[static_cast<std::size_t>(y) * tileW + x];
-      };
       const tf::u32 center = at(x0, y0);
       const tf::u32 softened = mix(mix(at(x0, y0), at(x1, y0), tx),
                                    mix(at(x0, y1), at(x1, y1), tx), ty);
@@ -276,13 +250,17 @@ int main(int argc, char** argv) {
     }
   }
 
-  std::cout << "TerraForge Milestone 0\n"
+  const int riverTiles = countRiverTiles(world);
+  std::cout << "TerraForge Milestone 1\n"
             << "  seed: " << opt.seed << "\n"
+            << "  terrain: " << opt.terrain << "\n"
             << "  world: " << tileW << "x" << tileH << " tiles\n"
             << "  chunks: " << world.chunkCount() << " (" << world.chunkCols()
             << "x" << world.chunkRows() << ")\n"
             << "  framebuffer: " << frameW << "x" << frameH << " px (scale "
-            << opt.scale << ")\n";
+            << opt.scale << ")\n"
+            << "  rivers: " << riverTiles << " tiles\n"
+            << "  shading: " << (opt.shading ? "on" : "off") << "\n";
 
   tf::SoftwareRHI software;
   software.present(fb);  // headless backend: frame stays in memory
@@ -301,7 +279,7 @@ int main(int argc, char** argv) {
 
 #ifdef TF_ENABLE_X11
   tf::X11Window window;
-  const std::string title = "TerraForge M0 - seed " + std::to_string(opt.seed);
+  const std::string title = "TerraForge M1 - seed " + std::to_string(opt.seed);
   if (window.open(frameW, frameH, title.c_str())) {
     tf::IRHI* rhi = &window;
     while (!window.shouldClose()) {

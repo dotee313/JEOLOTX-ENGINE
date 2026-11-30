@@ -34,6 +34,10 @@ struct Tile {
   int owner = -1;
   f32 control = 0.f;  // 0..1
   f32 culturalInfluence = 0.f;
+
+  f32 flow = 0.f;   // normalized accumulated flow 0..1
+  u8 river = 0;     // bit flags: 1 = river channel
+  u8 plate = 0;     // tectonic plate id
 };
 
 }  // namespace tf

@@ -40,6 +40,10 @@ also build the interactive window backend. Windows and macOS builds are headless
 | `--out FILE` | `terraforge_m0.png` | PNG output path (always written) |
 | `--headless` | off | skip the X11 window loop |
 | `--grid` | off | draw one-pixel tile grid lines |
+| `--terrain classic\|full` | `full` | M0 generator vs M1 erosion/rivers/plates |
+| `--rivers` / `--no-rivers` | on | show or hide river channels |
+| `--plates` | off | tint tectonic plate boundaries |
+| `--no-shading` | off | disable hillshade/AO for A/B comparison |
 
 Example:
 
@@ -66,7 +70,7 @@ The tool prints world size, chunk count, framebuffer size, and seed.
 
 | Subsystem | Milestone 0 state | Final target |
 |---|---|---|
-| Terrain | deterministic fBm + ridged height, biome weights | domain warp, hydraulic erosion, flow rivers, plate boundaries |
+| Terrain | domain warp, 5-octave fBm, Voronoi plates, droplet erosion, D8 rivers, continuous biome weights | M1 delivered; later refinements (weathering, sediment types) |
 | Rendering | framebuffer + PNG + optional X11 | dynamic lighting, normals, particles, water, post FX, 2.5D |
 | Settlements | `EntityRegistry` only | population, growth, migration, production, trade |
 | Politics | `owner`/`control` fields reserved | families, legitimacy, satisfaction, revolutions, vassals |

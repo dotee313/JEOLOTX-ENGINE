@@ -45,10 +45,17 @@ target_link_libraries(tf_tile_view PRIVATE tf_render tf_core)
 
 add_custom_target(tf_m0_preview
     COMMAND tf_tile_view --width 128 --height 128 --scale 3 --seed 1337
-            --headless --grid --out ${CMAKE_BINARY_DIR}/terraforge_m0.png
+            --terrain classic --headless --grid --out ${CMAKE_BINARY_DIR}/terraforge_m0.png
     DEPENDS tf_tile_view
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
-    COMMENT "Generating Milestone 0 terrain preview")
+    COMMENT "Generating Milestone 0 terrain preview (classic generator)")
+
+add_custom_target(tf_m1_preview
+    COMMAND tf_tile_view --width 256 --height 256 --scale 2 --seed 1337
+            --terrain full --headless --out ${CMAKE_BINARY_DIR}/terraforge_m1.png
+    DEPENDS tf_tile_view
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+    COMMENT "Generating Milestone 1 terrain preview (erosion + rivers)")
 
 # ---------------------------------------------------------------------------
 # Tests
@@ -58,4 +65,12 @@ if(TF_BUILD_TESTS)
     add_executable(tf_core_tests tests/core_tests.cpp)
     target_link_libraries(tf_core_tests PRIVATE tf_core)
     add_test(NAME tf_core_tests COMMAND tf_core_tests)
+
+    foreach(extra_test terrain_tests visual_tests sim_tests politics_tests border_tests)
+        if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/${extra_test}.cpp)
+            add_executable(tf_${extra_test} tests/${extra_test}.cpp)
+            target_link_libraries(tf_${extra_test} PRIVATE tf_core)
+            add_test(NAME tf_${extra_test} COMMAND tf_${extra_test})
+        endif()
+    endforeach()
 endif()

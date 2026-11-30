@@ -44,8 +44,10 @@ jobs:
       - name: Tests
         run: ctest --test-dir terraforge/build -C Release --output-on-failure
 
-      - name: Headless render smoke (PNG preview)
-        run: cmake --build terraforge/build --config Release --target tf_m0_preview
+      - name: Headless render smoke (PNG previews)
+        run: |
+          cmake --build terraforge/build --config Release --target tf_m0_preview
+          cmake --build terraforge/build --config Release --target tf_m1_preview
 
       - name: Documentation guard
         if: runner.os == 'Linux'
@@ -60,5 +62,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: terraforge-m0-preview
-          path: terraforge/build/terraforge_m0.png
+          path: |
+            terraforge/build/terraforge_m0.png
+            terraforge/build/terraforge_m1.png
           if-no-files-found: error

@@ -67,3 +67,52 @@ The same build, tests, and render are reproduced by GitHub Actions on every push
 - **M6:** UI, save/load, chunk streaming, simulation LOD, performance polish, final vertical slice.
 
 Explicitly out of scope for M0: GPU backends (Vulkan/Metal/D3D12), Lua/C# scripting, erosion, politics, borders, and mobile packaging.
+
+---
+
+# MILESTONE 1 — Terrain Generation
+
+**Status:** complete and verified locally.
+
+## Delivered
+
+- `terrain/Noise.hpp` — deterministic integer-hash value noise, 5-octave fBm,
+  ridged multifractal, and domain warping.
+- `terrain/Tectonics.hpp` — jittered Voronoi plates, boundary detection, ridge
+  uplift and rift lowering so ranges are continuous.
+- `terrain/Erosion.hpp` — droplet hydraulic erosion with sediment transport and
+  deposition, seeded per chunk.
+- `terrain/Hydrology.hpp` — D8 flow accumulation, sink lakes, log-normalized
+  `Tile::flow`, carved river channels (`Tile::river`), and above-threshold
+  river flags.
+- `terrain/TerrainGenerator.hpp` — composable generation pipeline with
+  `TerrainOptions` flags, continuous biome weights, and all eight biomes.
+- `render/TileRenderer.hpp` — continuous biome blending, hillshade from
+  elevation gradients, forest canopy density, snowlines, wet coastlines, and
+  foam-highlighted rivers; optional plate tinting and A/B shading toggle.
+- `apps/tile_view.cpp` — `--terrain classic|full`, `--rivers/--no-rivers`,
+  `--plates`, `--no-shading`, plus the original flags and both PNG/X11 paths.
+- `tests/terrain_tests.cpp` — determinism, erosion delta, downhill rivers, plate
+  variety, biome normalization/variety, and a generation timing report.
+- ADR-007 (erosion) and ADR-008 (flow routing and plates).
+
+## Deferred to later milestones
+
+- **M2:** dynamic lighting/particles/water animation/post FX and 2.5D mode.
+- **M3+:** settlements, politics, borders, war, UI, save/load, streaming.
+
+Explicitly out of scope for M1: GPU backends, scripting, gameplay systems.
+
+### Local results (M1)
+
+- `ctest`: 4/4 passed (`core_tests` 56 PASS, `terrain_tests` 25 PASS,
+  `visual_tests` 39 PASS, `sim_tests` 47 PASS — the latter two are M2/M3 modules
+  compiled ahead of their integration commits).
+- Full generation of 256×256 with domain warp + plates + erosion + rivers:
+  **252 ms** at -O2; 15,678 tiles changed by erosion, 892 river channel tiles,
+  60 sink lakes, 4 plate ids.
+- Determinism: seed 4242 hash `6874539149799859003`, seed 4243 hash
+  `9179791694621018254`, repeated generation identical.
+- `tf_m1_preview`: 256×256 tiles → 16 chunks → 512×512 RGBA PNG, 4,024 river
+  tiles; `tf_m0_preview` still renders the classic generator for regression.
+- All eight biomes present; weights normalized; classic M0 tests unchanged.
