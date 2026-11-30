@@ -358,7 +358,8 @@ struct EmptyTarget {
   tf::f32 sunPhase = -1.f;
 };
 
-bool hashesMatch(const State& expected, const EmptyTarget& actual) {
+template <class Expected, class Actual>
+bool hashesMatch(const Expected& expected, const Actual& actual) {
   return hashWorld(expected.world) == hashWorld(actual.world) &&
          hashSettlements(expected.settlements) ==
              hashSettlements(actual.settlements) &&
@@ -368,6 +369,15 @@ bool hashesMatch(const State& expected, const EmptyTarget& actual) {
          expected.tick == actual.tick &&
          std::bit_cast<std::uint32_t>(expected.sunPhase) ==
              std::bit_cast<std::uint32_t>(actual.sunPhase);
+}
+
+void reportComponentHashes(const char* label, const EmptyTarget& state) {
+  std::cout << label << " hashes: world=" << hashWorld(state.world)
+            << " settlements=" << hashSettlements(state.settlements)
+            << " politics=" << hashPolitics(state.politics)
+            << " control=" << hashControl(state.control)
+            << " war=" << hashWar(state.war) << " tick=" << state.tick
+            << " sun=" << std::bit_cast<std::uint32_t>(state.sunPhase) << '\n';
 }
 
 void testRoundTrip() {
@@ -445,12 +455,22 @@ void testFutureSectionSkipped() {
   }
   writeFile(kFuture, text);
 
-  State source = buildState();
+  // Compare two loads of equivalent files (with and without the unknown
+  // section) rather than rebuilding the source state: generation uses libm and
+  // can differ by one ULP across CI architectures.
+  EmptyTarget original;
+  CHECK(tf::SaveGame::load(kPath, original.world, original.settlements,
+                           original.politics, original.control, original.war,
+                           original.tick, original.sunPhase));
   EmptyTarget target;
   CHECK(tf::SaveGame::load(kFuture, target.world, target.settlements,
                            target.politics, target.control, target.war,
                            target.tick, target.sunPhase));
-  CHECK(hashesMatch(source, target));
+  if (!hashesMatch(original, target)) {
+    reportComponentHashes("original", original);
+    reportComponentHashes("future", target);
+  }
+  CHECK(hashesMatch(original, target));
 }
 
 }  // namespace
