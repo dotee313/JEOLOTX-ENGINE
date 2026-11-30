@@ -1,0 +1,59 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "tf-base",
+      "hidden": true,
+      "displayName": "TerraForge base",
+      "binaryDir": "build/${presetName}",
+      "cacheVariables": {
+        "TF_BUILD_TESTS": "ON",
+        "TF_ENABLE_X11": "ON"
+      }
+    },
+    {
+      "name": "tf-debug",
+      "inherits": "tf-base",
+      "displayName": "TerraForge Debug",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "tf-release",
+      "inherits": "tf-base",
+      "displayName": "TerraForge Release",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "tf-headless",
+      "inherits": "tf-base",
+      "displayName": "TerraForge Headless (CI / no GUI)",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "TF_ENABLE_X11": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "tf-debug", "configurePreset": "tf-debug" },
+    { "name": "tf-release", "configurePreset": "tf-release" },
+    { "name": "tf-headless", "configurePreset": "tf-headless" }
+  ],
+  "testPresets": [
+    {
+      "name": "tf-debug",
+      "configurePreset": "tf-debug",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "tf-release",
+      "configurePreset": "tf-release",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "tf-headless",
+      "configurePreset": "tf-headless",
+      "output": { "outputOnFailure": true }
+    }
+  ]
+}

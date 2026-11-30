@@ -1,0 +1,64 @@
+name: TerraForge CI
+
+on:
+  push:
+    paths:
+      - 'terraforge/**'
+      - '.github/workflows/terraforge-ci.yml'
+  pull_request:
+    paths:
+      - 'terraforge/**'
+      - '.github/workflows/terraforge-ci.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install X11 development files (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev
+
+      - name: Configure (Linux, X11 backend)
+        if: runner.os == 'Linux'
+        run: cmake -S terraforge -B terraforge/build -DCMAKE_BUILD_TYPE=Release -DTF_ENABLE_X11=ON
+
+      - name: Configure (macOS / Windows, headless backend)
+        if: runner.os != 'Linux'
+        run: cmake -S terraforge -B terraforge/build -DCMAKE_BUILD_TYPE=Release -DTF_ENABLE_X11=OFF
+
+      - name: Build
+        run: cmake --build terraforge/build --config Release --parallel 4
+
+      - name: Tests
+        run: ctest --test-dir terraforge/build -C Release --output-on-failure
+
+      - name: Headless render smoke (PNG preview)
+        run: cmake --build terraforge/build --config Release --target tf_m0_preview
+
+      - name: Documentation guard
+        if: runner.os == 'Linux'
+        run: |
+          test -f terraforge/MILESTONE.md
+          test -f terraforge/README.md
+          test -f terraforge/docs/adr/ADR-001-subproject-layout.md
+          grep -q 'TerraForge' README.md
+
+      - name: Upload preview
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: terraforge-m0-preview
+          path: terraforge/build/terraforge_m0.png
+          if-no-files-found: error

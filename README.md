@@ -222,6 +222,22 @@ int main() {
 
 ---
 
+## مسار محرك TerraForge
+
+أُضيف مسار مستقل جديد داخل المستودع تحت [`terraforge/`](terraforge/README.md): محرك محاكاة **C++20** للعبة god-sim ثنائية/2.5D، مع CMake presets وCI على لينكس/ويندوز/ماك وسجل قرارات معمارية (ADRs). هذا المسار **لا يغيّر** لعبة `Age of Trade Winds` ولا نظام بنائها؛ لكل مسار إصداره وتاريخه الخاصان.
+
+```bash
+cd terraforge
+cmake --preset tf-headless
+cmake --build --preset tf-headless --parallel 4
+ctest --preset tf-headless --output-on-failure
+cmake --build --preset tf-headless --target tf_m0_preview
+```
+
+التفاصيل والمراحل القادمة في [`terraforge/MILESTONE.md`](terraforge/MILESTONE.md) و[`terraforge/docs/adr/`](terraforge/docs/adr/README.md).
+
+---
+
 ## حالة المشروع
 
 يعمل المحرك فعلياً: تم توليد عالم بـ 402 إقليم، 43 ولاية، 14 دولة، ومحاكاته 5 سنوات مع إخراج PNG وJSON. اختبار `make test` ناجح، واللعبة التفاعلية تعمل مع حفظ/تحميل مطابق للحالة.
